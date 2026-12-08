@@ -46,6 +46,76 @@ $("day").value = dateKey(today);
 let week = monday($("day").value);
 let editing;
 function tasks() { return read("tasks."+week,[]); }
+const folded = new Set();
+function drawLinks() {
+  const canvas = $("map").getBoundingClientRect();
+  const mobile = matchMedia("(max-width: 700px)").matches;
+  const links = document.createDocumentFragment();
+  function connect(parent, child, direction, color, fromTop = false) {
+    const a = parent.getBoundingClientRect();
+    const b = child.getBoundingClientRect();
+    const x1 = (fromTop ? a.left + 16 : direction > 0 ? a.right : a.left) - canvas.left;
+    const x2 = (direction > 0 ? b.left : b.right) - canvas.left;
+    const y1 = (fromTop ? a.bottom : a.top + a.height / 2) - canvas.top;
+    const y2 = b.top + b.height / 2 - canvas.top;
+    const mid = (x1 + x2) / 2;
+    const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+    const route = fromTop ? " V "+(y2-9)+" Q "+x1+" "+y2+" "+(x1+9)+" "+y2+" H "+x2 :
+      " C "+mid+" "+y1+" "+mid+" "+y2+" "+x2+" "+y2;
+    path.setAttribute("d","M "+x1+" "+y1+route);
+    path.setAttribute("stroke",color);
+    links.append(path);
+  }
+  for (const group of document.querySelectorAll(".branch")) {
+    const branch = group.querySelector(".branch-node");
+    const direction = mobile || group.classList.contains("right") ? 1 : -1;
+    const color = group.style.getPropertyValue("--tone");
+    connect($("root"),branch,direction,color,mobile);
+    for (const leaf of group.querySelectorAll(".leaves:not([hidden]) .leaf")) connect(branch,leaf,direction,color);
+  }
+  $("links").replaceChildren(links);
+}
+new ResizeObserver(drawLinks).observe($("map"));
+function renderMap(list) {
+  $("areas").replaceChildren();
+  areas.forEach((area,index) => {
+    const [id,title,,icon,wash,tone] = area;
+    const group = node("div","","branch "+(index < 3 ? "left" : "right"));
+    group.style.setProperty("--wash",wash);
+    group.style.setProperty("--tone",tone);
+    group.style.setProperty("--row",index % 3 + 1);
+    const branch = node("button","","branch-node");
+    branch.id = "branch-"+id;
+    const mark = node("span",icon,"mark");
+    mark.setAttribute("aria-hidden","true");
+    branch.append(mark,node("strong",title));
+    const expanded = !folded.has(id);
+    branch.setAttribute("aria-expanded",String(expanded));
+    branch.setAttribute("aria-controls","leaves-"+id);
+    branch.onclick = () => {
+      if (expanded) folded.add(id);
+      else folded.delete(id);
+      renderMap(list);
+      $(branch.id).focus();
+    };
+    const leaves = node("div","","leaves");
+    leaves.id = "leaves-"+id;
+    leaves.hidden = !expanded;
+    const saved = read("area."+id,{});
+    const actions = list.filter(task=>task.area===id);
+    const actionLabel = actions.length ? actions[0].text + (actions.length>1 ? " 等 "+actions.length+" 项" : "") : "";
+    for (const [field,label,value] of [["vision","长期方向",saved.vision],["goal","阶段目标",saved.goal],["task","本周行动",actionLabel]]) {
+      const leaf = node("button",value || label,"leaf");
+      leaf.title = title+" · "+label+(value ? "："+value : "");
+      leaf.setAttribute("aria-label",leaf.title);
+      leaf.onclick = () => {openArea(area); $(field).focus();};
+      leaves.append(leaf);
+    }
+    group.append(branch,leaves);
+    $("areas").append(group);
+  });
+  drawLinks();
+}
 function render() {
   const list = tasks();
   const end = new Date(week+"T12:00:00");
@@ -56,18 +126,7 @@ function render() {
   $("review").value = read("review."+week,"");
   const count = areas.filter(([id]) => read("area."+id,{}).goal).length;
   $("summary").textContent = count+" 个领域已设目标 · 所选周已完成 "+list.filter(t=>t.status===2).length+" / "+list.length+" 项行动";
-  $("areas").replaceChildren();
-  for (const area of areas) {
-    const [id,title,hint,icon,wash,tone] = area;
-    const button = node("button","","area");
-    button.style.setProperty("--wash",wash);
-    button.style.setProperty("--tone",tone);
-    const symbol = node("span",icon,"icon");
-    symbol.setAttribute("aria-hidden","true");
-    button.append(symbol,node("strong",title),node("span",read("area."+id,{}).goal || hint,"hint"));
-    button.onclick = () => openArea(area);
-    $("areas").append(button);
-  }
+  renderMap(list);
   $("board").replaceChildren();
   states.forEach((label,status) => {
     const lane = node("section","","lane");
