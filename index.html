@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人生规划 · lily2103</title><link rel="stylesheet" href="style.css"><script src="planner.js" defer></script></head>
+<body><header><div class="wrap top"><span class="brand"><b aria-hidden="true">✳</b> lily2103 <small>/ 个人手册</small></span><a href="https://github.com/lily2103">GitHub 主页 ↗</a></div></header>
+<main class="wrap"><section class="cover"><div><span class="date" id="today"></span><h1>我的人生规划</h1><p id="summary"></p></div><div class="contours" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></section>
+<div class="heading"><h2>生活领域</h2><span>选择领域，编辑计划</span></div><div id="areas" class="areas"></div>
+<section class="weekly"><div class="heading"><h2>每周行动</h2><label>查看周 <input type="date" id="day"></label></div><p id="weekLabel"></p><div id="board" class="board"></div>
+<div class="reflection"><label for="review">周复盘</label><textarea id="review" rows="3" placeholder="这周哪一步有效？下周想做什么调整？"></textarea></div></section></main>
+<footer class="wrap"><span>lily2103 · 个人手册</span><span id="save" role="status">记录保存在当前浏览器</span></footer>
+<dialog id="editor" aria-labelledby="areaTitle"><div class="dialogtop"><h2 id="areaTitle"></h2><button class="close" id="close" aria-label="关闭">×</button></div><form id="plan"><label>长期方向<textarea id="vision" rows="2"></textarea></label><label>阶段目标<input id="goal"></label><label>本周行动 <small id="selectedWeek"></small><input id="task" placeholder="写下一件能完成的具体小事（选填）"></label><button class="primary">保存计划</button></form></dialog></body></html>
