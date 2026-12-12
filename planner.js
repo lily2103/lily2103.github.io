@@ -60,9 +60,9 @@ function tasks(forWeek=week) {
   const linked=records().filter(record=>record.week===forWeek).flatMap(recordTasks);
   return [...read("tasks."+forWeek,[]),...linked];
 }
-function updateTask(task, patch) {
+function updateTask(task, patch, targetWeek=week) {
   if (!task.recordId) {
-    write("tasks."+week,read("tasks."+week,[]).map(t=>t.id===task.id ? {...t,...patch} : t));
+    write("tasks."+targetWeek,read("tasks."+targetWeek,[]).map(t=>t.id===task.id ? {...t,...patch} : t));
     return;
   }
   const record = records().find(r=>r.id===task.recordId);
@@ -76,6 +76,7 @@ function updateTask(task, patch) {
 }
 const folded = new Set(matchMedia("(max-width: 700px)").matches ? baseAreas.map(a=>a[0]) : []);
 function drawLinks() {
+  if($("map").hidden) return;
   const canvas = $("map").getBoundingClientRect();
   const mobile = matchMedia("(max-width: 700px)").matches;
   const links = document.createDocumentFragment();
@@ -92,7 +93,8 @@ function drawLinks() {
       " C "+mid+" "+y1+" "+mid+" "+y2+" "+x2+" "+y2;
     path.setAttribute("d","M "+x1+" "+y1+route);
     path.setAttribute("stroke",color);
-    path.setAttribute("stroke-width",parent===$("root") ? "2.6" : "1.6");
+    path.setAttribute("stroke-width",parent===$("root") ? "2" : "1.25");
+    path.setAttribute("data-for",child.closest(".branch").dataset.area);
     links.append(path);
   }
   for (const group of document.querySelectorAll(".branch")) {
@@ -111,6 +113,7 @@ function renderMap(list) {
   areas.forEach((area,index) => {
     const [id,title,,,wash,tone] = area;
     const group = node("div","","branch "+(index < Math.ceil(areas.length/2) ? "left" : "right"));
+    group.dataset.area=id;
     group.style.setProperty("--wash",wash);
     group.style.setProperty("--tone",tone);
     group.style.setProperty("--row",index % Math.ceil(areas.length/2) + 1);
@@ -135,7 +138,9 @@ function renderMap(list) {
     const active = actions.find(t=>t.status===1) || actions.find(t=>t.status===0);
     const actionLabel = active ? active.text : actions.length ? "已完成 "+actions.length+" 项" : "";
     for (const [field,label,value] of [["vision","长期方向",saved.vision],["goal","阶段目标",saved.goal],["task","本周行动",actionLabel]]) {
-      const leaf = node("button",value || label,"leaf");
+      const leaf = node("button","","leaf");
+      leaf.classList.toggle("filled",!!value);
+      leaf.append(node("span",value || label));
       leaf.title = title+" · "+label+(value ? "："+value : "");
       leaf.setAttribute("aria-label",leaf.title);
       leaf.onclick = () => {openArea(area); $(field).focus();};
@@ -170,31 +175,43 @@ function render() {
   const count = areas.filter(([id]) => read("area."+id,{}).goal).length;
   $("summary").textContent = "已设目标　"+count+" / "+areas.length+" 个领域";
   renderMap(list);
+  renderAreaList(list);
   $("board").replaceChildren();
   states.forEach((label,status) => {
     const lane = node("section","","lane");
+    enableDrop(lane,status);
     const rows = list.filter(task=>task.status===status);
     const heading = node("h3",label);
     heading.style.setProperty("--tone",["#887b96","#b77c2c","#538567"][status]);
     heading.append(node("span",String(rows.length),"count"));
     lane.append(heading);
     if (!rows.length) {
-      const empty=node("p",["可以从上方添加一件小事","将准备着手的行动设为进行中","完成的行动会显示在这里"][status],"empty");
+      const empty=node(status===0?"button":"p",["＋ 添加一项行动","开始后在这里跟进","已完成的行动会汇总在这里"][status],"empty");
+      if(status===0) empty.onclick=()=>editAction();
       lane.append(empty);
     }
     for (const task of rows) {
       const item = node("div","","item");
+      enableDrag(item,task);
       const select = document.createElement("select");
       select.setAttribute("aria-label",task.text+"的状态");
       states.forEach((name,i)=>select.add(new Option(name,String(i))));
       select.value = String(status);
       select.onchange = () => {
-        updateTask(task,{status:Number(select.value)});
-        render();
+        moveTask(task,Number(select.value));
       };
       const edit = node("button",task.text,"task-link");
       edit.onclick = () => editAction(task);
-      item.append(node("small",areas.find(a=>a[0]===task.area)?.[1] || "其他"),edit,select);
+      const tick=node("button","","tick");
+      tick.setAttribute("aria-label",(status===2?"重新打开":"完成")+" "+task.text);
+      tick.setAttribute("aria-pressed",String(status===2));
+      tick.append(icon("check"));
+      tick.onclick=()=>moveTask(task,status===2?0:2);
+      const area=areas.find(a=>a[0]===task.area);
+      const tag=node("small",area?.[1] || "其他","area-tag");
+      tag.style.setProperty("--tone",area?.[5] || "#355978");
+      tag.style.setProperty("--wash",area?.[4] || "#e5ecf4");
+      item.append(tick,edit,tag,select);
       lane.append(item);
     }
     $("board").append(lane);
@@ -205,6 +222,7 @@ function openArea(area) {
   editing = area[0];
   const saved = read("area."+editing,{});
   $("areaTitle").textContent = area[1];
+  $("areaTitle").prepend(icon(area[0]));
   $("vision").placeholder = area[6];
   $("vision").value = saved.vision || "";
   $("goal").value = saved.goal || "";

@@ -1,7 +1,13 @@
 "use strict";
 
 const icons = {
-  mountain: "M2 18 9 5l4 8 3-5 6 10H2Z M6 11l3 1 2-2 M16 4a1 1 0 1 1 2 0 1 1 0 1 1-2 0",
+  map:"M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M5 7v10 M5 11h8q3 0 3-3V6 M5 15h9q2 0 2 2v1 M16 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M16 22a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M5 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4",
+  list:"M8 5h13 M8 12h13 M8 19h13 M3 5h.3 M3 12h.3 M3 19h.3",
+  search:"M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M16 16l5 5",
+  expand:"M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5",
+  shrink:"M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5",
+  check:"M4 12l5 5L20 6",
+  compass:"M12 1v3 M12 20v3 M1 12h3 M20 12h3 M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M16 8l-2.5 5.5L8 16l2.5-5.5Z",
   plus: "M5 12h14 M12 5v14",
   calendar: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2 M3 10h18 M8 3v4 M16 3v4 M8 15h3",
   career: "M4 7h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V9q0-2 2-2 M8 7V5q0-2 2-2h4q2 0 2 2v2 M2 12q10 4 20 0 M12 13v3",
@@ -27,94 +33,7 @@ function icon(name) {
 }
 document.querySelectorAll("[data-icon]").forEach(el=>el.replaceWith(icon(el.dataset.icon)));
 
-function drawLandscape() {
-  const canvas = $("landscape");
-  const c = canvas.getContext("2d");
-  if (!c) return;
-  canvas.width = 2400;
-  canvas.height = 540;
-  c.scale(2,2);
-  let seed = 8480;
-  function random() {
-    seed = seed * 16807 % 2147483647;
-    return seed / 2147483647;
-  }
-  function gradient(stops,horizontal=false) {
-    const g=c.createLinearGradient(0,0,horizontal?1200:0,horizontal?0:270);
-    stops.forEach(([offset,color])=>g.addColorStop(offset,color));
-    return g;
-  }
-  c.fillStyle=gradient([[0,"#d9e5dc"],[.57,"#fff0cd"],[1,"#ffdfaf"]]);
-  c.fillRect(0,0,1200,270);
-  c.fillStyle="#f0ad62";
-  c.beginPath(); c.arc(895,98,43,0,Math.PI*2); c.fill();
-  function pine(x,y,height) {
-    const w=height*.18;
-    c.beginPath();
-    c.moveTo(x,y-height);
-    for (const side of [-1,1]) {
-      c.moveTo(x,y-height);
-      for(let i=1;i<=15;i++) {
-        const fraction=i/16;
-        c.lineTo(x+side*w*(.16+fraction)*(.52+random()*.63),y-height+height*fraction);
-        c.lineTo(x+side*w*fraction*.42,y-height+height*(fraction-.022));
-      }
-      c.lineTo(x,y);
-    }
-    c.fill();
-    c.fillRect(x-w*.055,y-height*.35,w*.11,height*.4);
-  }
-  function ridge(points, color, height, detail) {
-    const noise=Array.from({length:128},()=>random()-.5);
-    const contour=[];
-    let segment=0;
-    for (let x=0;x<=1200;x++) {
-      while(x>points[segment+1][0]) segment++;
-      const [start,top]=points[segment];
-      const [end,bottom]=points[segment+1];
-      const t=(x-start)/(end-start);
-      let y=top+(bottom-top)*t;
-      for(const scale of [55,18,7,3]) {
-        const k=x/scale;
-        const i=Math.floor(k);
-        y+=(noise[i%127]*(1-k+i)+noise[(i+1)%127]*(k-i))*Math.sqrt(scale)*detail;
-      }
-      contour.push(y);
-    }
-    c.fillStyle=color;
-    c.beginPath(); c.moveTo(0,270);
-    contour.forEach((y,x)=>c.lineTo(x,y));
-    c.lineTo(1200,270);c.fill();
-    if(height) for(let x=405;x<1200;x+=.8+random()*2) pine(x,contour[Math.floor(x)]+3,height*(.18+random()**2));
-  }
-  ridge([[0,152],[470,147],[597,103],[640,116],[722,73],[785,108],[828,97],[926,139],[1020,82],[1071,101],[1160,52],[1200,64]],"#bcc9b9",0,2.2);
-  ridge([[0,170],[455,144],[575,118],[650,152],[739,121],[810,140],[897,163],[1032,108],[1084,119],[1160,85],[1200,91]],"#92b0a0",0,1.85);
-  ridge([[0,180],[487,156],[596,143],[740,171],[855,183],[936,174],[1040,145],[1200,92]],"#628e80",7,1.3);
-  c.fillStyle=gradient([[0,"#faefd9"],[.65,"#e9e8cb"],[1,"#80ada3"]]);
-  c.fillRect(0,184,1200,86);
-  for(let i=0;i<340;i++) {
-    c.fillStyle=random()>.4?"#fffff46b":"#e5b67175";
-    c.fillRect(890+(random()-.5)*210,184+random()*86,2+random()*32,.75);
-  }
-  ridge([[0,191],[400,145],[500,121],[640,164],[735,188],[838,199],[952,274],[1200,290]],"#4e7d6b",15,.85);
-  ridge([[0,285],[866,279],[982,204],[1050,185],[1120,140],[1200,121]],"#33695c",23,.8);
-  ridge([[0,256],[530,196],[625,206],[775,248],[839,278],[960,300],[1030,234],[1200,161]],"#204d43",40,.65);
-  c.fillStyle="#193f39";
-  for(const [x,y,h] of [[1170,221,138],[1110,245,81],[1143,236,92],[1189,207,86],[1060,254,54],[665,263,84],[688,262,68],[643,266,101],[720,268,47]]) pine(x,y,h);
-  c.strokeStyle="#37564b";c.lineWidth=1.55;
-  for(const [x,y,s] of [[809,56,9],[771,40,6],[796,32,4],[833,44,5]]) {
-    c.beginPath(); c.moveTo(x-s,y-s*.32); c.quadraticCurveTo(x-2,y-s*.36,x,y+2);c.quadraticCurveTo(x+3,y-s*.53,x+s,y-s*.58);c.stroke();
-  }
-  c.fillStyle=gradient([[0,"#eaf0e6"],[.23,"#eaf0e6"],[.38,"#eaf0e6f4"],[.52,"#eaf0e69c"],[.68,"#eaf0e600"]],true);
-  c.fillRect(0,0,1200,270);
-  const image=c.getImageData(0,0,canvas.width,canvas.height);
-  for(let i=0;i<image.data.length;i+=4) {
-    const grain=(random()-.5)*12;
-    for(let j=0;j<3;j++) image.data[i+j]+=grain;
-  }
-  c.putImageData(image,0,0);
-}
-drawLandscape();
+
 
 
 let storageWarning=false;
@@ -137,20 +56,22 @@ $("nextWeek").onclick=()=>changeWeek(1);
 $("thisWeek").onclick=()=>changeWeek(0);
 function updateFocus(list,done,next) {
   const thisWeek=week===monday(dateKey(new Date()));
+  $("quickAdd").title=thisWeek ? "添加本周行动" : "添加到 "+week+" 当周";
   $("meterLabel").textContent=thisWeek ? "本周进度" : week.slice(5).replace("-","/")+" 当周";
   $("meter").style.width=(list.length ? done.length/list.length*100 : 0)+"%";
   $("fraction").textContent=done.length+" / "+list.length;
   $("finishFocus").hidden=!next;
-  $("weekFocus").textContent=next ? "下一步　"+next.text : list.length ? "计划已完成，写几句复盘" : "想先做点什么？记下这一周的第一步";
+  $("weekFocus").textContent=next ? "下一步　"+next.text : list.length ? "计划已完成，写几句复盘" : "添加这周的第一项行动";
+  if(!thisWeek && !list.length) $("weekFocus").textContent="为所选周添加行动";
+  $("weekFocus").title=$("weekFocus").textContent;
+  $("weekFocus").classList.toggle("empty-focus",!list.length);
   $("weekFocus").onclick=()=>{
     if(next) editAction(next);
     else if(list.length) $("review").focus();
     else editAction();
   };
   $("finishFocus").onclick=()=>{
-    updateTask(next,{status:2});
-    render();
-    showToast("已完成，可在行动看板修改状态");
+    moveTask(next,2);
   };
 }
 
@@ -208,7 +129,7 @@ function setupExercise(record) {
   const result=$("exerciseResult");
   tool.replaceChildren();
   result.textContent="";
-  $("entry").classList.toggle("wide",exerciseIndex===1);
+
   $("steps").hidden=exerciseIndex!==3;
   $("stepRows").replaceChildren();
   (record?.steps || []).forEach(addStepRow);
@@ -274,7 +195,7 @@ function setupExercise(record) {
         const parts=fields[2].value.split(/\r?\n/).map(line=>line.trim().replace(/^[-*•]\s+/,"")).filter(Boolean);
         const existing=[$("entryNext"),...$("stepRows").querySelectorAll("input")];
         const names=new Set(existing.map(el=>el.value.trim()));
-        if(!parts.length) {fields[2].focus();return;}
+        if(!parts.length) {switchStage(0);fields[2].focus();return;}
         if(parts.some(t=>t.length>500)){result.textContent="每条行动最多 500 字，请把长步骤拆成两行。";return;}
         for(const part of parts) {
           if(names.has(part)) continue;
@@ -283,6 +204,7 @@ function setupExercise(record) {
           names.add(part);
         }
         refresh();
+        switchStage(2);
         $("entryNext").focus();
       };
       refresh=()=>{

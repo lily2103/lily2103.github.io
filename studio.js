@@ -71,7 +71,17 @@ function renderStudio(list) {
   $("methodTitle").textContent = exercises[selectedMethod].question;
   $("newNote").textContent = exercises[selectedMethod].button;
   $("methodIntro").textContent = method.intro;
-  $("prompts").replaceChildren(...method.fields.map(f=>node("li",f)));
+  $("prompts").replaceChildren(...method.fields.map((question,index)=>{
+    const item=node("li","");
+    const start=node("button",question);
+    start.onclick=()=>{
+      editRecord();
+      $("answers").querySelectorAll("textarea")[index].focus();
+    };
+    item.append(start);
+    return item;
+  }));
+  drawMotif(selectedMethod);
   const entries=records().filter(r=>r.method===selectedMethod);
   $("noteCount").textContent = method.name+" · "+entries.length+" 条记录";
   $("notes").replaceChildren();
@@ -107,6 +117,7 @@ function editRecord(record) {
   $("entryNext").previousElementSibling.textContent="选填，自动加入 "+(record?.week || week)+" 当周看板";
   $("removeEntry").hidden=!record;
   setupExercise(record);
+  switchStage(0);
   $("entry").showModal();
   $("entry").scrollTop=0;
   $("entryName").focus();
@@ -121,6 +132,7 @@ for (const id of ["entryName","areaName","actionName"]) $(id).oninput=()=>$(id).
 $("newNote").onclick=()=>editRecord();
 $("entryForm").onsubmit=e=>{
   e.preventDefault();
+  if(!$("entryName").value.trim()) switchStage(0);
   if(!requiredText($("entryName"))) return;
   const next=$("entryNext").value.trim();
   const values=exerciseValues();
@@ -156,7 +168,7 @@ $("areaForm").onsubmit=e=>{
 };
 function editAction(task) {
   currentAction=task || null;
-  $("actionTitle").textContent=task ? "编辑行动" : "记一件事";
+  $("actionTitle").textContent=task ? "编辑行动" : "添加行动";
   $("actionName").value=task?.text || "";
   $("actionName").setCustomValidity("");
   populateAreas($("actionArea"),task?.area);
