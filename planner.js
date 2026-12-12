@@ -1,5 +1,5 @@
 "use strict";
-const areas = [
+const baseAreas = [
   ["career","职业发展","理想岗位、项目与作品","↗","#ede7f7","#6a4d88","想承担怎样的工作？"],
   ["study","学习成长","知识、技能与阅读","✎","#e0eef7","#3a657c","想熟练掌握什么？"],
   ["health","身心健康","运动、睡眠与精力","☀","#f9e8da","#83512e","希望平常一天的身体状态如何？"],
@@ -7,6 +7,7 @@ const areas = [
   ["people","人际关系","家人、友情与陪伴","◎","#f7e3ea","#834f65","想为谁多留一些时间？"],
   ["life","生活体验","兴趣、旅行与日常","✳","#f6efd8","#80642e","一直想尝试哪种体验？"]
 ];
+let areas = baseAreas;
 const states = ["待开始","进行中","已完成"];
 const $ = id => document.getElementById(id);
 const prefix = "lily2103.planner.v1.";
@@ -45,8 +46,21 @@ $("today").textContent = today.toLocaleDateString("zh-CN",{year:"numeric",month:
 $("day").value = dateKey(today);
 let week = monday($("day").value);
 let editing;
-function tasks() { return read("tasks."+week,[]); }
-const folded = new Set();
+function tasks() {
+  const linked = records().filter(r => r.week === week && r.next).map(r => ({
+    id:r.id, area:r.area, text:r.next, status:r.status, linked:true
+  }));
+  return [...read("tasks."+week,[]), ...linked];
+}
+function updateTask(task, patch) {
+  if (task.linked) {
+    const record = records().find(r=>r.id===task.id);
+    if (record) saveRecord({...record, area:patch.area ?? record.area, next:patch.text ?? record.next, status:patch.status ?? record.status});
+  } else {
+    write("tasks."+week,read("tasks."+week,[]).map(t=>t.id===task.id ? {...t,...patch} : t));
+  }
+}
+const folded = new Set(matchMedia("(max-width: 700px)").matches ? baseAreas.map(a=>a[0]) : []);
 function drawLinks() {
   const canvas = $("map").getBoundingClientRect();
   const mobile = matchMedia("(max-width: 700px)").matches;
@@ -78,13 +92,15 @@ function drawLinks() {
 new ResizeObserver(drawLinks).observe($("map"));
 function renderMap(list) {
   $("areas").replaceChildren();
+  $("root").style.gridRow = Math.ceil(areas.length/4);
   areas.forEach((area,index) => {
     const [id,title,,icon,wash,tone] = area;
-    const group = node("div","","branch "+(index < 3 ? "left" : "right"));
+    const group = node("div","","branch "+(index < Math.ceil(areas.length/2) ? "left" : "right"));
     group.style.setProperty("--wash",wash);
     group.style.setProperty("--tone",tone);
-    group.style.setProperty("--row",index % 3 + 1);
+    group.style.setProperty("--row",index % Math.ceil(areas.length/2) + 1);
     const branch = node("button","","branch-node");
+    branch.title = title;
     branch.id = "branch-"+id;
     const mark = node("span",icon,"mark");
     mark.setAttribute("aria-hidden","true");
@@ -117,6 +133,7 @@ function renderMap(list) {
   drawLinks();
 }
 function render() {
+  areas = [...baseAreas,...read("customAreas",[])];
   const list = tasks();
   const end = new Date(week+"T12:00:00");
   end.setDate(end.getDate()+6);
@@ -143,14 +160,17 @@ function render() {
       states.forEach((name,i)=>select.add(new Option(name,String(i))));
       select.value = String(status);
       select.onchange = () => {
-        write("tasks."+week,tasks().map(t=>t.id===task.id ? {...t,status:Number(select.value)} : t));
+        updateTask(task,{status:Number(select.value)});
         render();
       };
-      item.append(node("small",areas.find(a=>a[0]===task.area)[1]),node("p",task.text),select);
+      const edit = node("button",task.text,"task-link");
+      edit.onclick = () => editAction(task);
+      item.append(node("small",areas.find(a=>a[0]===task.area)?.[1] || "其他"),edit,select);
       lane.append(item);
     }
     $("board").append(lane);
   });
+  renderStudio(list);
 }
 function openArea(area) {
   editing = area[0];
@@ -168,7 +188,7 @@ $("plan").onsubmit = event => {
   event.preventDefault();
   write("area."+editing,{vision:$("vision").value.trim(),goal:$("goal").value.trim()});
   const text = $("task").value.trim();
-  if (text) write("tasks."+week,[...tasks(),{id:crypto.randomUUID(),area:editing,text,status:0}]);
+  if (text) write("tasks."+week,[...read("tasks."+week,[]),{id:crypto.randomUUID(),area:editing,text,status:0}]);
   $("editor").close();
   render();
 };
@@ -178,4 +198,3 @@ $("day").onchange = () => {
   render();
 };
 $("review").oninput = () => write("review."+week,$("review").value);
-render();
