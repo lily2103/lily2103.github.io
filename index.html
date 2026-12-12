@@ -1,37 +1,58 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人生规划 · lily2103</title><link rel="stylesheet" href="style.css?v=garden2"><script src="planner.js?v=garden2" defer></script><script src="studio.js?v=garden2" defer></script></head>
-<body><header><div class="wrap top"><span class="brand"><b aria-hidden="true">✳</b> lily2103 <small>/ 成长手册</small></span><a href="https://github.com/lily2103">GitHub 主页 ↗</a></div></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人生规划 · lily2103</title><link rel="stylesheet" href="style.css?v=pine3"><script src="planner.js?v=pine3" defer></script><script src="guide.js?v=pine3" defer></script><script src="studio.js?v=pine3" defer></script></head>
+<body>
+<header>
+  <div class="wrap top">
+    <a class="brand" href="#" aria-label="成长手册首页"><span data-icon="mountain"></span>成长手册</a>
+    <nav aria-label="手册章节" class="chapters">
+      <a href="#atlas">规划导图</a><a href="#studio">成长练习</a>
+      <a href="#weekly">行动与复盘</a><a href="#library">我的书架</a>
+    </nav>
+    <button class="primary" id="quickAdd"><span data-icon="plus"></span>添加行动</button>
+    <a class="profile" href="https://github.com/lily2103" aria-label="lily2103 的 GitHub 主页" title="lily2103 · GitHub">L</a>
+  </div>
+</header>
 <main class="wrap">
-<div class="mast">
-<div><p class="byline" id="today"></p><h1>我的成长手册</h1><p class="mast-info" id="weekFocus"></p></div>
-<div class="week-meter"><span id="meter" aria-hidden="true"></span><span>当周完成</span></div><button class="light-button" id="quickAdd">＋ 记一件事</button>
-</div>
-<nav aria-label="手册章节" class="chapters"><a href="#atlas">规划导图</a><a href="#studio">成长练习</a><a href="#weekly">行动与复盘</a><a href="#library">我的书架</a></nav>
+<section class="mast" aria-labelledby="heroTitle">
+  <canvas id="landscape" aria-hidden="true"></canvas>
+  <div class="hero-copy">
+    <p class="byline"><span data-icon="calendar"></span><span id="today"></span></p>
+    <h1 id="heroTitle">你好，lily2103</h1>
+    <div class="focus"><button id="weekFocus"></button><button id="finishFocus" class="quiet" hidden>标记完成</button></div>
+    <a href="#weekly" class="progress-line"><span id="meterLabel">本周进度</span><span class="track"><i id="meter"></i></span><strong id="fraction"></strong></a>
+  </div>
+</section>
 <section id="atlas" aria-labelledby="map-title">
-  <div class="heading"><h2 id="map-title">规划导图</h2><button class="quiet" id="addArea">＋ 添加领域</button></div>
+  <div class="heading"><h2 id="map-title">人生规划图</h2><div class="tools"><button class="quiet" id="foldAll">收起全部</button><button class="quiet" id="addArea"><span data-icon="plus"></span>添加领域</button></div></div>
   <div class="mindmap" id="map">
     <svg id="links" aria-hidden="true" focusable="false"></svg>
-    <h3 class="root-node" id="root">我的人生规划</h3>
+    <h3 class="root-node" id="root"><span data-icon="sprout"></span>我的人生规划</h3>
     <div id="areas"></div>
   </div>
-  <div class="map-note"><span>点领域收起或展开，点子节点编辑计划。</span><span id="summary"></span></div>
+  <div class="map-note"><span>点领域展开或收起，点分支编辑。</span><span id="summary"></span></div>
 </section>
 <section id="studio" aria-labelledby="studioTitle">
 <div class="heading"><h2 id="studioTitle">成长练习</h2><span id="noteCount"></span></div>
 <div class="practice"><div id="methods" aria-label="练习方法"></div><div class="method-body"><h3 id="methodTitle"></h3><p id="methodIntro"></p><ul id="prompts"></ul><button class="primary" id="newNote">开始练习</button></div></div>
 <div id="notes"></div>
 </section>
-<section class="weekly" id="weekly"><div class="heading"><h2>每周行动</h2><label>查看周 <input type="date" id="day"></label></div><div class="week-tools"><p id="weekLabel"></p><button id="carry" class="quiet" hidden></button></div><div id="board" class="board"></div>
+<section class="weekly" id="weekly"><div class="heading"><h2>行动与复盘</h2>
+<div class="tools"><button class="quiet" id="prevWeek" aria-label="上一周">‹</button>
+<input type="date" id="day" aria-label="选择日期">
+<button class="quiet" id="nextWeek" aria-label="下一周">›</button><button class="quiet" id="thisWeek">本周</button>
+<button class="primary" id="boardAdd">添加行动</button></div></div><div class="week-tools"><p id="weekLabel"></p><button id="carry" class="quiet" hidden></button></div><div id="board" class="board"></div>
 <p class="recap" id="recap"></p><div class="reflection"><label for="review">周复盘</label><textarea id="review" rows="3" placeholder="这周哪一步有效？下周想做什么调整？"></textarea></div></section>
-<section id="library"><div class="heading"><h2>我的书架</h2><button class="quiet" id="addBook">＋ 收藏资料</button></div><article class="book"><div class="book-cover" aria-hidden="true">高性价比<br>人生指南</div><div><h3>高性价比人生指南</h3><p>eternity4719 著 · 中文版</p><a href="https://eternity4719.github.io/HowToLiveBetter/">在线阅读</a>　<a href="https://github.com/eternity4719/HowToLiveBetter/releases/download/epub-latest/HowToLiveBetter.pdf">作者版 PDF</a></div></article><div id="shelf"></div></section>
+<section id="library"><div class="heading"><h2>我的书架</h2><button class="quiet" id="addBook">＋ 收藏资料</button></div><article class="book"><div class="book-cover" aria-hidden="true">高性价比<br>人生指南</div><div><h3>高性价比人生指南</h3><p>eternity4719 著 · 中文版</p><a href="https://eternity4719.github.io/HowToLiveBetter/">在线阅读</a>　<a href="https://github.com/eternity4719/HowToLiveBetter/releases/download/epub-latest/HowToLiveBetter.pdf">作者版 PDF</a></div><button class="quiet" id="readGuide">安排阅读</button></article><div id="shelf"></div></section>
 </main>
 <footer class="wrap"><button id="exportNotes" class="quiet">导出手册（Markdown）</button><span id="save" role="status">记录保存在当前浏览器</span></footer>
-<dialog id="editor" aria-labelledby="areaTitle"><div class="dialogtop"><h2 id="areaTitle"></h2><button class="close" id="close" aria-label="关闭">×</button></div><form id="plan"><label>长期方向<textarea id="vision" rows="2"></textarea></label><label>阶段目标<input id="goal"></label><label>本周行动 <small id="selectedWeek"></small><input id="task" placeholder="写下一件能完成的具体小事（选填）"></label><button class="primary">保存计划</button></form></dialog>
+<dialog id="editor" aria-labelledby="areaTitle"><div class="dialogtop"><h2 id="areaTitle"></h2><button class="close" id="close" aria-label="关闭">×</button></div><form id="plan"><label>长期方向<textarea id="vision" rows="2"></textarea></label><label>阶段目标<input id="goal"></label><label>本周行动 <small id="selectedWeek"></small><input id="task" placeholder="写下一件能完成的具体小事（选填）"></label><div id="areaTasks"></div><div class="form-actions"><button class="primary">保存计划</button><button type="submit" class="quiet" id="breakdown">保存并拆解目标</button></div></form></dialog>
 <dialog id="entry" aria-labelledby="entryTitle">
 <div class="dialogtop"><h2 id="entryTitle">成长练习</h2><button class="close" type="button" aria-label="关闭练习" onclick="this.closest('dialog').close()">×</button></div>
-<form id="entryForm"><label>记录标题<input id="entryName" required maxlength="160" placeholder="今天想理清哪件事？"></label><div id="answers"></div>
+<form id="entryForm"><label>记录标题<input id="entryName" required maxlength="160" placeholder="今天想理清哪件事？"></label><div id="answers"></div><div id="toolkit"></div>
 <label>归属领域<select id="entryArea"></select></label>
-<label>下一步行动 <small>选填，自动加入所选周的看板</small><input id="entryNext" maxlength="500"></label>
+<label id="nextLabel">下一步行动 <small>选填，自动加入所选周的看板</small><input id="entryNext" maxlength="500"></label>
+<div id="steps" hidden><div id="stepRows"></div><button type="button" class="quiet" id="addStep">＋ 再加一步</button></div>
+<p id="exerciseResult" aria-live="polite"></p>
 <div class="form-actions"><button class="primary">保存记录</button><button type="button" id="removeEntry" class="quiet">删除记录</button></div></form></dialog>
 <dialog id="newArea" aria-labelledby="newAreaTitle"><div class="dialogtop"><h2 id="newAreaTitle">添加生活领域</h2><button class="close" aria-label="关闭" onclick="this.closest('dialog').close()">×</button></div>
 <form id="areaForm"><label>领域名称<input required maxlength="20" id="areaName" placeholder="例如：创作与表达"></label><button class="primary">添加到导图</button></form></dialog>
@@ -40,4 +61,5 @@
 <dialog id="actionDialog" aria-labelledby="actionTitle"><div class="dialogtop"><h2 id="actionTitle">记录行动</h2><button class="close" aria-label="关闭" onclick="this.closest('dialog').close()">×</button></div>
 <form id="actionForm"><label>行动<input required maxlength="500" id="actionName" placeholder="你打算做哪一件事？"></label><label>归属领域<select id="actionArea"></select></label><small id="actionWeek"></small>
 <div class="form-actions"><button class="primary">保存行动</button><button class="quiet" type="button" id="removeAction">删除行动</button></div></form></dialog>
+<div role="status" id="toast" hidden></div>
 </body></html>

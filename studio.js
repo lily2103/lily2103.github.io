@@ -37,7 +37,7 @@ function carryCandidates() {
   const date=new Date(week+"T12:00:00");
   date.setDate(date.getDate()-7);
   const previous=dateKey(date);
-  const candidates=[...read("tasks."+previous,[]),...records().filter(r=>r.week===previous && r.next).map(r=>({id:r.id,area:r.area,text:r.next,status:r.status}))];
+  const candidates=tasks(previous);
   const existing=new Set(read("tasks."+week,[]).map(t=>t.carriedFrom));
   return candidates.filter(t=>t.status!==2 && !existing.has(previous+"/"+t.id)).map(t=>({
     id:crypto.randomUUID(),area:t.area,text:t.text,status:t.status,carriedFrom:previous+"/"+t.id
@@ -54,23 +54,22 @@ function renderStudio(list) {
   $("carry").textContent="带入上周未完成的 "+available+" 项行动";
   renderShelf();
   const done = list.filter(t=>t.status===2);
-  const meter=$("meter");
-  meter.textContent=done.length+" / "+list.length;
-  meter.style.setProperty("--progress",(list.length ? done.length/list.length*100 : 0)+"%");
   const next = list.find(t=>t.status===1) || list.find(t=>t.status===0);
-  $("weekFocus").textContent = next ? "下一步 · "+next.text : list.length ? "所选周的行动已全部完成。" : "从一件想尝试的小事，开始这一周。";
+  updateFocus(list,done,next);
   $("recap").textContent = list.length ? "行动小结　"+done.length+" / "+list.length+" 项完成。"+(done.length ? "已完成："+done.map(t=>t.text).join("、")+"。" : "")+(next ? "下一步："+next.text+"。" : "") : "添加第一项行动后，这里会自动汇总本周进展。";
   const method = methods[selectedMethod];
   if (!$("methods").children.length) {
     methods.forEach((m,i)=>{
-      const button=node("button",m.name,"method");
+      const button=node("button","","method");
+      button.append(icon(["lens","life","career","goal","ask"][i]),node("strong",m.name));
       button.append(node("small",m.source));
       button.onclick=()=>chooseMethod(i);
       $("methods").append(button);
     });
   }
   [...$("methods").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===selectedMethod)));
-  $("methodTitle").textContent = method.name;
+  $("methodTitle").textContent = exercises[selectedMethod].question;
+  $("newNote").textContent = exercises[selectedMethod].button;
   $("methodIntro").textContent = method.intro;
   $("prompts").replaceChildren(...method.fields.map(f=>node("li",f)));
   const entries=records().filter(r=>r.method===selectedMethod);
@@ -80,6 +79,10 @@ function renderStudio(list) {
     const button=node("button","","note-row");
     const area=areas.find(a=>a[0]===record.area);
     button.append(node("strong",record.title),node("small",(area?.[1] || "")+" · "+record.week+" 当周"));
+    if(record.next || record.steps?.length) {
+      const linked=recordTasks(record);
+      button.append(node("small","已完成 "+linked.filter(t=>t.status===2).length+" / "+linked.length+" 项"));
+    }
     button.onclick=()=>editRecord(record);
     $("notes").append(button);
   });
@@ -103,7 +106,10 @@ function editRecord(record) {
   $("entryNext").value=record?.next || "";
   $("entryNext").previousElementSibling.textContent="选填，自动加入 "+(record?.week || week)+" 当周看板";
   $("removeEntry").hidden=!record;
+  setupExercise(record);
   $("entry").showModal();
+  $("entry").scrollTop=0;
+  $("entryName").focus();
 }
 function requiredText(input) {
   if(input.value.trim()) return true;
@@ -117,13 +123,16 @@ $("entryForm").onsubmit=e=>{
   e.preventDefault();
   if(!requiredText($("entryName"))) return;
   const next=$("entryNext").value.trim();
+  const values=exerciseValues();
   saveRecord({
     id:currentRecord?.id || crypto.randomUUID(), method:currentRecord?.method ?? selectedMethod,
     title:$("entryName").value.trim(), answers:[...$("answers").querySelectorAll("textarea")].map(t=>t.value.trim()),
+    ...values,
     area:$("entryArea").value, week:currentRecord?.week || week, next,
     status:next===currentRecord?.next ? currentRecord.status : 0
   });
   $("entry").close();render();
+  showToast(next || values.steps.length ? "练习已保存，行动已加入看板" : "练习已保存");
 };
 $("removeEntry").onclick=()=>{
   if(currentRecord && confirm("删除这条练习记录及它关联的行动？")) {
@@ -155,7 +164,7 @@ function editAction(task) {
   $("removeAction").hidden=!task;
   $("actionDialog").showModal();
 }
-$("quickAdd").onclick=()=>editAction();
+$("quickAdd").onclick=$("boardAdd").onclick=()=>editAction();
 $("actionForm").onsubmit=e=>{
   e.preventDefault();
   if(!requiredText($("actionName"))) return;
@@ -163,12 +172,15 @@ $("actionForm").onsubmit=e=>{
   if(currentAction) updateTask(currentAction,patch);
   else write("tasks."+week,[...read("tasks."+week,[]),{...patch,id:crypto.randomUUID(),status:0}]);
   $("actionDialog").close();render();
+  if($("editor").open) refreshAreaTasks();
+  showToast("行动已保存");
 };
 $("removeAction").onclick=()=>{
   if(!currentAction || !confirm("删除这项行动？")) return;
-  if(currentAction.linked) updateTask(currentAction,{text:"",status:0});
+  if(currentAction.recordId) updateTask(currentAction,{text:"",status:0});
   else write("tasks."+week,read("tasks."+week,[]).filter(t=>t.id!==currentAction.id));
   $("actionDialog").close();render();
+  if($("editor").open) refreshAreaTasks();
 };
 $("exportNotes").onclick=()=>{
   const lines=["# 我的成长手册",""];
@@ -182,14 +194,20 @@ $("exportNotes").onclick=()=>{
   for (const r of entries) {
     lines.push("## "+r.title,methods[r.method].name+" · "+r.week);
     methods[r.method].fields.forEach((f,i)=>lines.push(f,r.answers[i] || "",""));
+    for(const [key,value] of Object.entries(r.details || {})) if(value) lines.push(key+"　"+value,"");
     if(r.next) lines.push("下一步："+r.next,"");
   }
-  const weeks=new Set(entries.map(r=>r.week));
+  const weeklyLinks=new Map();
+  for(const record of entries) {
+    if(!weeklyLinks.has(record.week)) weeklyLinks.set(record.week,[]);
+    weeklyLinks.get(record.week).push(...recordTasks(record));
+  }
+  const weeks=new Set(weeklyLinks.keys());
   keys().filter(k=>/^(tasks|review)\./.test(k)).forEach(k=>weeks.add(k.split(".")[1]));
   for (const w of [...weeks].sort()) {
     lines.push("## "+w+" 当周");
-    for (const t of read("tasks."+w,[])) lines.push("- "+states[t.status]+"　"+t.text);
-    for (const r of entries.filter(r=>r.week===w && r.next)) lines.push("- "+states[r.status]+"　"+r.next);
+    const list=[...read("tasks."+w,[]),...(weeklyLinks.get(w) || [])];
+    for (const t of list) lines.push("- "+states[t.status]+"　"+t.text);
     lines.push("",read("review."+w,""),"");
   }
   const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\n")],{type:"text/markdown;charset=utf-8"}));
@@ -217,10 +235,21 @@ function renderShelf() {
     edit.onclick=()=>editBook(book);
     const content=node("div","");
     content.append(title,node("p",book.notes));
-    row.append(content,edit);
+    const actions=node("div","","tools");
+    const planReading=node("button","安排阅读","quiet");
+    planReading.onclick=()=>scheduleReading(book.name);
+    actions.append(planReading,edit);
+    row.append(content,actions);
     $("shelf").append(row);
   }
 }
+function scheduleReading(title) {
+  editAction();
+  $("actionName").value="阅读《"+title+"》";
+  $("actionArea").value="study";
+  $("actionName").select();
+}
+$("readGuide").onclick=()=>scheduleReading("高性价比人生指南");
 $("addBook").onclick=()=>editBook();
 $("bookUrl").oninput=()=> $("bookUrl").setCustomValidity("");
 $("bookName").oninput=()=> $("bookName").setCustomValidity("");

@@ -22,7 +22,7 @@ function write(key, value) {
   try {
     localStorage.setItem(prefix + key,JSON.stringify(value));
     $("save").textContent = "已保存到当前浏览器";
-  } catch { $("save").textContent = "浏览器存储不可用，本次修改仅在此页面保留"; }
+  } catch { storageWarning=true; $("save").textContent = "浏览器存储不可用，本次修改仅在此页面保留"; showToast(""); }
 }
 window.addEventListener("storage",e => {
   if (!e.key || e.key.startsWith(prefix)) { local.clear(); render(); }
@@ -46,18 +46,32 @@ $("today").textContent = today.toLocaleDateString("zh-CN",{year:"numeric",month:
 $("day").value = dateKey(today);
 let week = monday($("day").value);
 let editing;
-function tasks() {
-  const linked = records().filter(r => r.week === week && r.next).map(r => ({
-    id:r.id, area:r.area, text:r.next, status:r.status, linked:true
-  }));
-  return [...read("tasks."+week,[]), ...linked];
+function recordTasks(record) {
+  const linked=[];
+  if(record.next) {
+    linked.push({id:record.id,area:record.area,text:record.next,status:record.status,recordId:record.id});
+  }
+  for(const step of record.steps || []) {
+    linked.push({...step,area:step.area || record.area,recordId:record.id});
+  }
+  return linked;
+}
+function tasks(forWeek=week) {
+  const linked=records().filter(record=>record.week===forWeek).flatMap(recordTasks);
+  return [...read("tasks."+forWeek,[]),...linked];
 }
 function updateTask(task, patch) {
-  if (task.linked) {
-    const record = records().find(r=>r.id===task.id);
-    if (record) saveRecord({...record, area:patch.area ?? record.area, next:patch.text ?? record.next, status:patch.status ?? record.status});
-  } else {
+  if (!task.recordId) {
     write("tasks."+week,read("tasks."+week,[]).map(t=>t.id===task.id ? {...t,...patch} : t));
+    return;
+  }
+  const record = records().find(r=>r.id===task.recordId);
+  if(!record) return;
+  if (record.id===task.id) {
+    saveRecord({...record,area:patch.area ?? record.area,next:patch.text ?? record.next,status:patch.status ?? record.status});
+  } else {
+    const steps=record.steps.map(step=>step.id===task.id ? {...step,...patch} : step).filter(step=>step.text);
+    saveRecord({...record,steps});
   }
 }
 const folded = new Set(matchMedia("(max-width: 700px)").matches ? baseAreas.map(a=>a[0]) : []);
@@ -78,6 +92,7 @@ function drawLinks() {
       " C "+mid+" "+y1+" "+mid+" "+y2+" "+x2+" "+y2;
     path.setAttribute("d","M "+x1+" "+y1+route);
     path.setAttribute("stroke",color);
+    path.setAttribute("stroke-width",parent===$("root") ? "2.6" : "1.6");
     links.append(path);
   }
   for (const group of document.querySelectorAll(".branch")) {
@@ -94,7 +109,7 @@ function renderMap(list) {
   $("areas").replaceChildren();
   $("root").style.gridRow = Math.ceil(areas.length/4);
   areas.forEach((area,index) => {
-    const [id,title,,icon,wash,tone] = area;
+    const [id,title,,,wash,tone] = area;
     const group = node("div","","branch "+(index < Math.ceil(areas.length/2) ? "left" : "right"));
     group.style.setProperty("--wash",wash);
     group.style.setProperty("--tone",tone);
@@ -102,9 +117,7 @@ function renderMap(list) {
     const branch = node("button","","branch-node");
     branch.title = title;
     branch.id = "branch-"+id;
-    const mark = node("span",icon,"mark");
-    mark.setAttribute("aria-hidden","true");
-    branch.append(mark,node("strong",title));
+    branch.append(icon(id),node("strong",title));
     const expanded = !folded.has(id);
     branch.setAttribute("aria-expanded",String(expanded));
     branch.setAttribute("aria-controls","leaves-"+id);
@@ -119,7 +132,8 @@ function renderMap(list) {
     leaves.hidden = !expanded;
     const saved = read("area."+id,{});
     const actions = list.filter(task=>task.area===id);
-    const actionLabel = actions.length ? actions[0].text + (actions.length>1 ? " 等 "+actions.length+" 项" : "") : "";
+    const active = actions.find(t=>t.status===1) || actions.find(t=>t.status===0);
+    const actionLabel = active ? active.text : actions.length ? "已完成 "+actions.length+" 项" : "";
     for (const [field,label,value] of [["vision","长期方向",saved.vision],["goal","阶段目标",saved.goal],["task","本周行动",actionLabel]]) {
       const leaf = node("button",value || label,"leaf");
       leaf.title = title+" · "+label+(value ? "："+value : "");
@@ -128,10 +142,22 @@ function renderMap(list) {
       leaves.append(leaf);
     }
     group.append(branch,leaves);
+    if(!expanded) {
+      const preview = node("button", saved.goal || actionLabel || saved.vision || "设置目标", "preview");
+      preview.setAttribute("aria-label",title+" · "+preview.textContent);
+      preview.onclick=()=>{openArea(area);$("goal").focus();};
+      group.append(preview);
+    }
     $("areas").append(group);
   });
+  $("foldAll").textContent = folded.size ? "展开全部" : "收起全部";
   drawLinks();
 }
+$("foldAll").onclick = () => {
+  if(folded.size) folded.clear();
+  else areas.forEach(([id])=>folded.add(id));
+  renderMap(tasks());
+};
 function render() {
   areas = [...baseAreas,...read("customAreas",[])];
   const list = tasks();
@@ -140,9 +166,9 @@ function render() {
   const range = week+" 至 "+dateKey(end);
   $("weekLabel").textContent = range;
   $("selectedWeek").textContent = range;
-  $("review").value = read("review."+week,"");
+  if(document.activeElement!==$("review")) $("review").value = read("review."+week,"");
   const count = areas.filter(([id]) => read("area."+id,{}).goal).length;
-  $("summary").textContent = count+" 个领域已设目标 · 所选周已完成 "+list.filter(t=>t.status===2).length+" / "+list.length+" 项行动";
+  $("summary").textContent = "已设目标　"+count+" / "+areas.length+" 个领域";
   renderMap(list);
   $("board").replaceChildren();
   states.forEach((label,status) => {
@@ -152,7 +178,10 @@ function render() {
     heading.style.setProperty("--tone",["#887b96","#b77c2c","#538567"][status]);
     heading.append(node("span",String(rows.length),"count"));
     lane.append(heading);
-    if (!rows.length) lane.append(node("p","暂无行动","empty"));
+    if (!rows.length) {
+      const empty=node("p",["可以从上方添加一件小事","将准备着手的行动设为进行中","完成的行动会显示在这里"][status],"empty");
+      lane.append(empty);
+    }
     for (const task of rows) {
       const item = node("div","","item");
       const select = document.createElement("select");
@@ -181,8 +210,20 @@ function openArea(area) {
   $("goal").value = saved.goal || "";
   $("goal").placeholder = "下一阶段，怎样算有了进展？";
   $("task").value = "";
+  $("breakdown").disabled=!$("goal").value.trim();
+  refreshAreaTasks();
   $("editor").showModal();
 }
+function refreshAreaTasks() {
+  $("areaTasks").replaceChildren();
+  for (const task of tasks().filter(t=>t.area===editing)) {
+    const row=node("button",states[task.status]+" · "+task.text,"task-link");
+    row.type="button";
+    row.onclick=()=>editAction(task);
+    $("areaTasks").append(row);
+  }
+}
+$("goal").oninput=()=>{ $("breakdown").disabled=!$("goal").value.trim(); };
 $("close").onclick = () => $("editor").close();
 $("plan").onsubmit = event => {
   event.preventDefault();
@@ -191,6 +232,16 @@ $("plan").onsubmit = event => {
   if (text) write("tasks."+week,[...read("tasks."+week,[]),{id:crypto.randomUUID(),area:editing,text,status:0}]);
   $("editor").close();
   render();
+  if (event.submitter===$("breakdown")) {
+    chooseMethod(3);
+    const match=records().find(r=>r.method===3 && r.week===week && r.area===editing && r.answers[0]===$("goal").value.trim());
+    editRecord(match);
+    if(match) return;
+    $("entryArea").value=editing;
+    $("entryName").value=$("goal").value.trim().slice(0,160);
+    $("answers").querySelector("textarea").value=$("goal").value.trim();
+    $("answers").querySelector("textarea").focus();
+  } else showToast("计划已保存");
 };
 $("day").onchange = () => {
   if (!$("day").value) $("day").value = dateKey(new Date());
